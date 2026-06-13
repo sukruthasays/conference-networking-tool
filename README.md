@@ -93,6 +93,49 @@ conference-networking-tool/
 └── uploads/           # User uploaded files
 ```
 
+## Running Tests
+
+### Backend
+
+```bash
+cd backend
+
+# Run all tests
+npm test
+
+# Run tests with coverage report
+npm run test:coverage
+```
+
+Coverage thresholds: 90% statements, branches, functions, and lines.
+
+### Frontend
+
+```bash
+cd frontend
+
+# Run all tests
+npm test
+
+# Run tests with coverage report
+npm run test:coverage
+```
+
+Coverage thresholds: 90% statements and lines, 88% functions, 85% branches.
+
+### What's tested
+
+| Area | Tests | Framework |
+|------|-------|-----------|
+| JWT & password utils | Unit | Jest |
+| Auth middleware | Unit | Jest |
+| Auth, user, conversation, event controllers | Unit (mocked DB) | Jest |
+| Socket.IO chat handlers | Unit (mocked DB) | Jest |
+| Express-validator middleware chains | Unit | Jest |
+| Frontend service layer (API calls) | Unit (mocked axios) | Vitest |
+| AuthContext & SocketContext | Unit | Vitest + RTL |
+| All pages (Login, Signup, Dashboard, Profile, Search, Messages, Events, AuthCallback) | Component | Vitest + RTL |
+
 ## License
 
 MIT
