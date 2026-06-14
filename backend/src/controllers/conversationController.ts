@@ -197,6 +197,50 @@ export const getConversationMessages = async (
   }
 };
 
+export const sendMessage = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    const { conversationId } = req.params;
+    const { content, messageType = 'text' } = req.body;
+
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    if (!content?.trim()) {
+      res.status(400).json({ error: 'Message content is required' });
+      return;
+    }
+
+    // Verify user is a participant
+    const participantCheck = await pool.query(
+      'SELECT 1 FROM conversation_participants WHERE conversation_id = $1 AND user_id = $2',
+      [conversationId, userId]
+    );
+
+    if (participantCheck.rows.length === 0) {
+      res.status(403).json({ error: 'Not authorized to send to this conversation' });
+      return;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO messages (conversation_id, sender_id, content, message_type)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, conversation_id, sender_id, content, message_type, created_at`,
+      [conversationId, userId, content.trim(), messageType]
+    );
+
+    res.status(201).json({ message: result.rows[0] });
+  } catch (error) {
+    console.error('Send message error:', error);
+    res.status(500).json({ error: 'Failed to send message' });
+  }
+};
+
 export const markConversationAsRead = async (
   req: Request,
   res: Response

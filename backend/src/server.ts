@@ -4,6 +4,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import morgan from 'morgan';
+import session from 'express-session';
 import passport from './config/passport';
 import authRoutes from './routes/authRoutes';
 import userRoutes from './routes/userRoutes';
@@ -35,7 +36,13 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
+app.use(session({
+  secret: process.env.JWT_SECRET || 'session-secret',
+  resave: false,
+  saveUninitialized: false,
+}));
 app.use(passport.initialize());
+app.use(passport.session());
 
 // Static file serving for uploads
 app.use('/uploads', express.static('uploads'));

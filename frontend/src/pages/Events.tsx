@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { eventService } from '../services/event';
-import type { Event, CreateEventData } from '../types/index';
+import { userService } from '../services/user';
+import { conversationService } from '../services/conversation';
+import type { Event, CreateEventData, User } from '../types/index';
 import './Events.css';
 
 const formatDate = (iso: string) => {
@@ -36,7 +38,8 @@ const EventCard: React.FC<{
   event: Event;
   currentUserId: string;
   onRsvp: (eventId: string, status: 'yes' | 'no' | 'maybe') => void;
-}> = ({ event, currentUserId, onRsvp }) => {
+  onInvite: (event: Event) => void;
+}> = ({ event, currentUserId, onRsvp, onInvite }) => {
   const isOwner = event.created_by === currentUserId;
 
   return (
@@ -62,6 +65,11 @@ const EventCard: React.FC<{
           </span>
         )}
         {!isOwner && <RsvpButtons event={event} onRsvp={onRsvp} />}
+        {isOwner && (
+          <button className="btn-invite-trigger" onClick={() => onInvite(event)}>
+            ✉️ Invite
+          </button>
+        )}
         <Link
           to={`/events/${event.id}/floorplan`}
           className="btn-floorplan"
@@ -73,6 +81,134 @@ const EventCard: React.FC<{
     </div>
   );
 };
+
+// ─── Invite Modal ─────────────────────────────────────────────────────────────
+
+const InviteModal: React.FC<{
+  event: Event;
+  onClose: () => void;
+}> = ({ event, onClose }) => {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<User[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [sent, setSent] = useState<Set<string>>(new Set());
+  const [error, setError] = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setQuery(val);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!val.trim()) { setResults([]); return; }
+    debounceRef.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const users = await userService.searchUsers({ query: val });
+        setResults(users);
+      } catch {
+        setError('Search failed');
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+  };
+
+  const handleInvite = async (user: User) => {
+    setSending(user.id);
+    setError('');
+    try {
+      const conversation = await conversationService.createConversation([user.id]);
+      const dateStr = new Date(event.start_time).toLocaleDateString('en-US', {
+        weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+      });
+      const timeStr = new Date(event.start_time).toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit',
+      });
+      const message =
+        `👋 You're invited to "${event.title}"!\n` +
+        `📅 ${dateStr} at ${timeStr}` +
+        (event.location ? `\n📍 ${event.location}` : '') +
+        (event.description ? `\n\n${event.description}` : '');
+
+      await fetch(
+        `${import.meta.env.VITE_API_URL || 'http://localhost:5001'}/api/conversations/${conversation.id}/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token')}`,
+          },
+          body: JSON.stringify({ content: message, messageType: 'text' }),
+        }
+      );
+      setSent((prev) => new Set(prev).add(user.id));
+    } catch {
+      setError(`Failed to invite ${user.first_name}`);
+    } finally {
+      setSending(null);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal invite-modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Invite people to "{event.title}"</h3>
+        <p className="invite-subtitle">Search for users and send them an invite via message.</p>
+
+        <div className="form-group">
+          <input
+            type="text"
+            value={query}
+            onChange={handleQueryChange}
+            placeholder="Search by name or email…"
+            autoFocus
+          />
+        </div>
+
+        {error && <div className="error-message">{error}</div>}
+
+        <div className="invite-results">
+          {searching && <p className="invite-hint">Searching…</p>}
+          {!searching && query && results.length === 0 && (
+            <p className="invite-hint">No users found.</p>
+          )}
+          {!searching && !query && (
+            <p className="invite-hint">Start typing to find people to invite.</p>
+          )}
+          {results.map((u) => (
+            <div key={u.id} className="invite-row">
+              <div className="invite-user-info">
+                <div className="invite-avatar">
+                  {u.profile_picture
+                    ? <img src={u.profile_picture} alt="" />
+                    : <span>{u.first_name[0]}{u.last_name[0]}</span>}
+                </div>
+                <div>
+                  <div className="invite-name">{u.first_name} {u.last_name}</div>
+                  {u.company && <div className="invite-company">{u.company}</div>}
+                </div>
+              </div>
+              <button
+                className={`btn-invite ${sent.has(u.id) ? 'sent' : ''}`}
+                onClick={() => handleInvite(u)}
+                disabled={!!sending || sent.has(u.id)}
+              >
+                {sent.has(u.id) ? '✓ Invited' : sending === u.id ? 'Sending…' : 'Invite'}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="modal-actions">
+          <button className="btn-secondary" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 const emptyForm: CreateEventData = {
   title: '',
@@ -91,6 +227,7 @@ const Events: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState<CreateEventData>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
+  const [inviteEvent, setInviteEvent] = useState<Event | null>(null);
 
   useEffect(() => {
     loadEvents();
@@ -190,7 +327,7 @@ const Events: React.FC = () => {
                 <p className="empty-state">You haven't created any events yet</p>
               ) : (
                 myEvents.map((e) => (
-                  <EventCard key={e.id} event={e} currentUserId={user!.id} onRsvp={handleRsvp} />
+                  <EventCard key={e.id} event={e} currentUserId={user!.id} onRsvp={handleRsvp} onInvite={setInviteEvent} />
                 ))
               )}
             </div>
@@ -204,7 +341,7 @@ const Events: React.FC = () => {
                 <p className="empty-state">No upcoming events you've RSVP'd to</p>
               ) : (
                 rsvpdUpcoming.map((e) => (
-                  <EventCard key={e.id} event={e} currentUserId={user!.id} onRsvp={handleRsvp} />
+                  <EventCard key={e.id} event={e} currentUserId={user!.id} onRsvp={handleRsvp} onInvite={setInviteEvent} />
                 ))
               )}
             </div>
@@ -218,7 +355,7 @@ const Events: React.FC = () => {
                 <p className="empty-state">No events awaiting your response</p>
               ) : (
                 pendingEvents.map((e) => (
-                  <EventCard key={e.id} event={e} currentUserId={user!.id} onRsvp={handleRsvp} />
+                  <EventCard key={e.id} event={e} currentUserId={user!.id} onRsvp={handleRsvp} onInvite={setInviteEvent} />
                 ))
               )}
             </div>
@@ -286,6 +423,9 @@ const Events: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {inviteEvent && (
+        <InviteModal event={inviteEvent} onClose={() => setInviteEvent(null)} />
       )}
     </div>
   );
