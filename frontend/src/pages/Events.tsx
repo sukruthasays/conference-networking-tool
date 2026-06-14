@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { eventService } from '../services/event';
 import type { Event, CreateEventData } from '../types/index';
@@ -62,6 +62,13 @@ const EventCard: React.FC<{
           </span>
         )}
         {!isOwner && <RsvpButtons event={event} onRsvp={onRsvp} />}
+        <Link
+          to={`/events/${event.id}/floorplan`}
+          className="btn-floorplan"
+          title="Open virtual floor plan"
+        >
+          🗺️ Floor Plan
+        </Link>
       </div>
     </div>
   );

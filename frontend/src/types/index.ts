@@ -72,4 +72,50 @@ interface CreateEventData {
   end_time?: string;
 }
 
-export type { User, SignupData, LoginData, AuthResponse, UpdateProfileData, Event, CreateEventData };
+interface UserSnippet {
+  id: string;
+  first_name: string;
+  last_name: string;
+  profile_picture?: string;
+}
+
+interface TableSeat {
+  seat_index: number;
+  user: UserSnippet;
+}
+
+interface RoundTable {
+  id: string;
+  label: string;
+  position_x: number;
+  position_y: number;
+  radius: number;
+  capacity: number;
+  seats: TableSeat[];
+}
+
+interface FloorPlanData {
+  id: string;
+  event_id: string;
+  width: number;
+  height: number;
+  tables: RoundTable[];
+}
+
+interface CursorState {
+  userId: string;
+  x: number;
+  y: number;
+  user: UserSnippet;
+}
+
+interface SeatState {
+  tableId: string;
+  seatIndex: number;
+  user: UserSnippet;
+}
+
+export type {
+  User, SignupData, LoginData, AuthResponse, UpdateProfileData, Event, CreateEventData,
+  UserSnippet, TableSeat, RoundTable, FloorPlanData, CursorState, SeatState,
+};

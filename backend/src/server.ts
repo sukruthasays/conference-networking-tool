@@ -10,6 +10,8 @@ import userRoutes from './routes/userRoutes';
 import conversationRoutes from './routes/conversationRoutes';
 import eventRoutes from './routes/eventRoutes';
 import { initializeSocketHandlers } from './socket/chatHandlers';
+import { initializeFloorplanHandlers } from './socket/floorplanHandlers';
+import floorplanRoutes from './routes/floorplanRoutes';
 
 // Load environment variables
 dotenv.config();
@@ -48,9 +50,11 @@ app.use('/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/events', eventRoutes);
+app.use('/api/events', floorplanRoutes);
 
 // Initialize Socket.io handlers
 initializeSocketHandlers(io);
+initializeFloorplanHandlers(io);
 
 // Error handling middleware
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

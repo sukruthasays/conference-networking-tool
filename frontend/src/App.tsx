@@ -10,6 +10,7 @@ import Search from './pages/Search';
 import Messages from './pages/Messages';
 import AuthCallback from './pages/AuthCallback';
 import Events from './pages/Events';
+import FloorPlan from './pages/FloorPlan';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -112,6 +113,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <Messages />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/events/:eventId/floorplan"
+            element={
+              <ProtectedRoute>
+                <FloorPlan />
               </ProtectedRoute>
             }
           />
